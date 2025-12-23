@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Kids Puzzle Game</title>
+
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap" rel="stylesheet">
+
+<style>
+body{
+  background:#050505;
+  font-family:Inter,sans-serif;
+  color:#fff;
+}
+.tile{
+  transition:transform .15s ease;
+}
+.tile:active{
+  transform:scale(.95);
+}
+</style>
+</head>
+
+<body class="flex items-center justify-center min-h-screen p-4">
+
+<!-- SPLASH -->
+<div id="splash" class="fixed inset-0 z-50 flex flex-col items-center justify-center bg-gradient-to-br from-pink-500 via-purple-500 to-indigo-600">
+  <h1 class="text-3xl font-bold mb-2">🧩 Kids Puzzle</h1>
+  <p class="text-sm opacity-80">Fun • Learn • Play</p>
+  <div class="mt-6 w-10 h-10 border-4 border-white/30 border-t-white rounded-full animate-spin"></div>
+</div>
+
+<!-- HOME -->
+<div id="home" class="hidden w-full max-w-[360px] flex flex-col gap-6 text-center">
+  <h1 class="text-2xl font-bold">Kids Puzzle Game</h1>
+  <p class="text-sm text-gray-400">Play • Learn • Enjoy</p>
+
+  <button onclick="startFromHome()" class="py-4 bg-gradient-to-r from-green-400 to-blue-500 text-black font-bold rounded-xl text-lg">
+    ▶ PLAY
+  </button>
+
+  <div class="grid grid-cols-2 gap-3 text-sm">
+    <div class="bg-neutral-800 p-3 rounded">🔢 Number</div>
+    <div class="bg-neutral-800 p-3 rounded">🖼 Cartoon</div>
+    <div class="bg-neutral-800 p-3 rounded">🔤 ABC</div>
+    <div class="bg-neutral-800 p-3 rounded">🎨 Color</div>
+  </div>
+</div>
+
+<!-- GAME -->
+<div id="game" class="hidden w-full max-w-[360px] flex flex-col gap-4">
+
+<div class="flex justify-between items-center">
+  <div class="text-sm">🪙 <span id="coins">0</span></div>
+  <div class="text-sm">Level <span id="level">1</span></div>
+</div>
+
+<div class="grid grid-cols-4 gap-2 text-xs">
+  <button onclick="setMode('number')" class="bg-neutral-800 p-2 rounded">Number</button>
+  <button onclick="setMode('photo')" class="bg-neutral-800 p-2 rounded">Cartoon</button>
+  <button onclick="setMode('alpha')" class="bg-neutral-800 p-2 rounded">ABC</button>
+  <button onclick="setMode('color')" class="bg-neutral-800 p-2 rounded">Color</button>
+</div>
+
+<div class="relative aspect-square bg-neutral-900 rounded p-2">
+  <div id="grid" class="grid gap-1 w-full h-full"></div>
+  <div id="win" class="absolute inset-0 hidden bg-black/60 flex items-center justify-center text-xl font-bold">
+    🎉 Great Job!
+  </div>
+</div>
+
+<div class="grid grid-cols-3 gap-2 text-xs">
+  <button onclick="useHint()" class="bg-blue-600 p-2 rounded">💡 Hint (20)</button>
+  <button onclick="skipLevel()" class="bg-purple-600 p-2 rounded">⏭ Skip (40)</button>
+  <button onclick="watchAd()" class="bg-green-600 p-2 rounded">🎬 +20</button>
+</div>
+
+</div>
+
+<script>
+let state={
+  level:1,
+  coins:0,
+  size:3,
+  tiles:[],
+  empty:0,
+  mode:"number"
+};
+
+const alphabets="ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
+const colors=["red","blue","green","yellow","orange","purple"];
+const photos=[...Array(50)].map((_,i)=>`https://api.dicebear.com/7.x/avataaars/svg?seed=${i}`);
+
+setTimeout(()=>{
+  document.getElementById("splash").style.display="none";
+  document.getElementById("home").classList.remove("hidden");
+  dailyReward();
+},2000);
+
+function startFromHome(){
+  document.getElementById("home").classList.add("hidden");
+  document.getElementById("game").classList.remove("hidden");
+  startGame();
+}
+
+function dailyReward(){
+  const d=new Date().toDateString();
+  if(localStorage.getItem("lastPlay")!==d){
+    state.coins+=30;
+    localStorage.setItem("lastPlay",d);
+    alert("🎁 Daily Reward +30 Coins");
+  }
+}
+
+function setMode(m){
+  state.mode=m;
+  startGame();
+}
+
+function startGame(){
+  state.size=state.level<5?3:state.level<12?4:5;
+  document.getElementById("level").innerText=state.level;
+  document.getElementById("coins").innerText=state.coins;
+  const n=state.size*state.size;
+  state.tiles=[...Array(n).keys()];
+  shuffle(state.tiles);
+  state.empty=state.tiles.indexOf(0);
+  draw();
+}
+
+function shuffle(a){
+  for(let i=a.length-1;i>0;i--){
+    let j=Math.floor(Math.random()*(i+1));
+    [a[i],a[j]]=[a[j],a[i]];
+  }
+}
+
+function draw(){
+  const g=document.getElementById("grid");
+  g.style.gridTemplateColumns=`repeat(${state.size},1fr)`;
+  g.innerHTML="";
+  state.tiles.forEach((v,i)=>{
+    const d=document.createElement("div");
+    d.className="tile rounded flex items-center justify-center font-bold text-lg";
+    if(v===0){
+      d.classList.add("invisible");
+    }else{
+      if(state.mode==="number") d.innerText=v;
+      if(state.mode==="alpha") d.innerText=alphabets[v-1];
+      if(state.mode==="color") d.style.background=colors[v%colors.length];
+      if(state.mode==="photo") d.innerHTML=`<img src="${photos[state.level%photos.length]}" class="w-full h-full object-cover">`;
+      d.onclick=()=>move(i);
+    }
+    g.appendChild(d);
+  });
+}
+
+function move(i){
+  const e=state.empty,s=state.size;
+  const r=Math.abs(Math.floor(i/s)-Math.floor(e/s));
+  const c=Math.abs(i%s-e%s);
+  if(r+c!==1)return;
+  [state.tiles[i],state.tiles[e]]=[state.tiles[e],state.tiles[i]];
+  state.empty=i;
+  draw();
+  checkWin();
+}
+
+function checkWin(){
+  for(let i=1;i<state.tiles.length;i++){
+    if(state.tiles[i-1]!==i)return;
+  }
+  state.coins+=10;
+  state.level++;
+  const w=document.getElementById("win");
+  w.classList.remove("hidden");
+  setTimeout(()=>{w.classList.add("hidden");startGame();},800);
+}
+
+function useHint(){
+  if(state.coins<20) return alert("Not enough coins");
+  state.coins-=20;
+  alert("💡 Try moving tiles near empty space");
+}
+
+function skipLevel(){
+  if(state.coins<40) return alert("Not enough coins");
+  state.coins-=40;
+  state.level++;
+  startGame();
+}
+
+function watchAd(){
+  state.coins+=20;
+  alert("🎬 Reward +20 Coins");
+}
+</script>
+
+</body>
+  </html>
